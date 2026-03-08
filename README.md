@@ -33,38 +33,273 @@ See the section about [deployment](https://facebook.github.io/create-react-app/d
 
 **Note: this is a one-way operation. Once you `eject`, you can't go back!**
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+# Notepad Frontend – Kubernetes Deployment
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+This project demonstrates how to deploy a **Notepad frontend application** to a Kubernetes cluster using **Namespace, Deployment, and Service** resources.
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+The application container image is hosted on Docker Hub and runs inside a Kubernetes pod.
 
-## Learn More
+---
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+# Architecture
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+```
+User
+ │
+ ▼
+NodeIP:30007
+ │
+ ▼
+Kubernetes Service (NodePort)
+ │
+ ▼
+Pod (Notepad Application)
+```
 
-### Code Splitting
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+# Prerequisites
 
-### Analyzing the Bundle Size
+Ensure the following tools are installed:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+* Kubernetes Cluster
+* kubectl
+* Docker
+* Cloud VM / Server (Example: AWS EC2)
 
-### Making a Progressive Web App
+Verify kubectl installation:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+```
+kubectl version --client
+```
 
-### Advanced Configuration
+---
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+# Project Structure
 
-### Deployment
+```
+kubernetes/
+│
+├── namespace.yaml
+├── deployment.yaml
+├── service.yaml
+└── README.md
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+---
 
-### `npm run build` fails to minify
+# Step 1: Create Namespace
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Create a namespace for isolating the application resources.
+
+Apply the namespace configuration:
+
+```
+kubectl apply -f namespace.yaml
+```
+
+Verify namespace:
+
+```
+kubectl get ns
+```
+
+---
+
+# Step 2: Deploy Application
+
+Deploy the notepad application using a Kubernetes deployment.
+
+Apply the deployment configuration:
+
+```
+kubectl apply -f deployment.yaml
+```
+
+Verify pod status:
+
+```
+kubectl get pods -n notepad
+```
+
+---
+
+# Step 3: Expose Application Using Service
+
+Create a NodePort service to expose the application externally.
+
+Apply the service configuration:
+
+```
+kubectl apply -f service.yaml
+```
+
+Verify service:
+
+```
+kubectl get svc -n notepad
+```
+
+Example output:
+
+```
+NAME          TYPE       CLUSTER-IP      PORT(S)
+notepad-svc   NodePort   10.96.x.x       80:30007/TCP
+```
+
+---
+
+# Step 4: Access the Application
+
+Open the application in a browser using:
+
+```
+http://<NodeIP>:30007
+```
+
+Example:
+
+```
+http://65.1.132.108:30007
+```
+
+---
+
+# Step 5: Configure Firewall (AWS EC2)
+
+If the application is running on an EC2 instance, ensure the **NodePort is open in the Security Group**.
+
+Add an inbound rule:
+
+| Type       | Protocol | Port  | Source    |
+| ---------- | -------- | ----- | --------- |
+| Custom TCP | TCP      | 30007 | 0.0.0.0/0 |
+
+---
+
+# Step 6: Debugging Kubernetes
+
+Check all resources:
+
+```
+kubectl get all -n notepad
+```
+
+Describe pod:
+
+```
+kubectl describe pod <pod-name> -n notepad
+```
+
+Check pod logs:
+
+```
+kubectl logs <pod-name> -n notepad
+```
+
+Example:
+
+```
+kubectl logs notepad-54c56c4956-s25d2 -n notepad
+```
+
+---
+
+# Step 7: Verify Service Endpoints
+
+Ensure the service is connected to the running pod.
+
+```
+kubectl get endpoints -n notepad
+```
+
+Expected output should show the **pod IP and container port**.
+
+---
+
+# Step 8: Test Service from Node
+
+SSH into the server and test the service:
+
+```
+curl localhost:30007
+```
+
+---
+
+# Step 9: Port Forwarding (Alternative Access)
+
+Forward pod port:
+
+```
+kubectl port-forward -n notepad pod/<pod-name> 8080:3000
+```
+
+Access in browser:
+
+```
+http://localhost:8080
+```
+
+Forward service port (recommended):
+
+```
+kubectl port-forward -n notepad svc/notepad-svc 8080:80
+```
+
+---
+
+# Useful Kubernetes Commands
+
+Get all resources:
+
+```
+kubectl get all -n notepad
+```
+
+Delete deployment:
+
+```
+kubectl delete deployment notepad -n notepad
+```
+
+Delete service:
+
+```
+kubectl delete svc notepad-svc -n notepad
+```
+
+Delete namespace:
+
+```
+kubectl delete ns notepad
+```
+
+---
+
+# Kubernetes Service Types
+
+| Type         | Description                           |
+| ------------ | ------------------------------------- |
+| ClusterIP    | Internal communication within cluster |
+| NodePort     | Exposes service on node port          |
+| LoadBalancer | Creates external load balancer        |
+| ExternalName | Maps service to external DNS          |
+
+---
+
+# Summary
+
+In this project we:
+
+* Created a Kubernetes namespace
+* Deployed a containerized application
+* Exposed the application using a NodePort service
+* Verified the application using kubectl commands
+* Used port forwarding as an alternative access method
+
+---
+
+# Author
+
+Zeeshan Kanuga
